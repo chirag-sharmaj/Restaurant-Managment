@@ -1,0 +1,23 @@
+export const SHIIVAAYE_CONFIG = {
+  slug: 'shiivaaye-snack-hub',
+  aliases: ['shivaaye-snack-hub'],
+  name: 'Shiivaaye Snack Hub',
+  tagline: 'One Bite Endless Craving',
+  businessType: 'Cafe and Fast Food Restaurant',
+  location: 'Mansarovar, Jaipur, Rajasthan',
+  address: '122/1(c), Vijay Path, Madhyam Marg, Choraha, Mansarovar, Jaipur, Rajasthan 302020',
+  phone: '+91 70233 93356',
+  hours: 'Open · Closes 11 PM',
+  celebrationsNote: 'Space For Celebrations — ₹499 Per Hour',
+  logoUrl: '/restaurants/shiivaaye-snack-hub/logo.svg',
+  imageDisclosure: 'Food photographs are representative of our menu items.',
+  theme: {
+    primary: '#1F6E6A',
+    primarySoft: '#E6F2F1',
+    accent: '#B8332A',
+    amber: '#E07A38',
+    surface: '#FAF8F5',
+    ink: '#1F2421',
+    border: '#DFD8CC',
+  },
+} as const;

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+release/
+*.db
+*.db-journal
+.env
+.env.local
+coverage/
+.DS_Store
+Thumbs.db

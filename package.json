@@ -1,0 +1,25 @@
+{
+  "name": "dineflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DineFlow - Smart Restaurant Management & Customer Experience Platform",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:desktop": "npm --workspace=apps/desktop run dev",
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
+    "db:push": "npm --workspace=apps/api run db:push",
+    "db:seed": "npm --workspace=apps/api run db:seed",
+    "test": "npm --workspace=apps/api run test",
+    "build:api": "npm --workspace=apps/api run build",
+    "build:web": "npm --workspace=apps/web run build",
+    "build:desktop": "npm --workspace=apps/desktop run build",
+    "build": "npm run build:api && npm run build:web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

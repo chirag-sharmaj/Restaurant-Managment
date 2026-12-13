@@ -1,0 +1,397 @@
+// DineFlow Multi-Tenant Prisma Schema
+// Default provider: sqlite for zero-config local dev & testing.
+// For production PostgreSQL, change provider = "postgresql" and set DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id            String         @id @default(uuid())
+  name          String
+  slug          String         @unique
+  tagline       String?
+  brandColor    String         @default("#0f766e")
+  accentColor   String         @default("#b85035")
+  surfaceColor  String         @default("#faf7f2")
+  fontHeading   String         @default("Fraunces")
+  logoUrl       String?
+  faviconUrl    String?
+  status        String         @default("ACTIVE") // ACTIVE, SUSPENDED, TRIAL
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  outlets       Outlet[]
+  users         User[]
+  subscriptions Subscription[]
+  auditEvents   AuditEvent[]
+}
+
+model Subscription {
+  id              String   @id @default(uuid())
+  tenantId        String
+  planName        String   // STARTER, GROWTH, ENTERPRISE
+  billingCycle    String   @default("MONTHLY") // MONTHLY, ANNUAL
+  priceInr        Int      @default(1999)
+  maxOutlets      Int      @default(1)
+  status          String   @default("ACTIVE") // ACTIVE, PAST_DUE, CANCELLED, TRIAL
+  currentPeriodStart DateTime @default(now())
+  currentPeriodEnd   DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model Outlet {
+  id            String   @id @default(uuid())
+  tenantId      String
+  name          String
+  address       String
+  phone         String?
+  gstNumber     String?
+  taxRatePct    Float    @default(5.0)
+  serviceChargePct Float @default(0.0)
+  currency      String   @default("INR")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users         User[]
+  tables        Table[]
+  qrTokens      QRToken[]
+  sessions      DiningSession[]
+  categories    MenuCategory[]
+  menuItems     MenuItem[]
+  orders        Order[]
+  bills         Bill[]
+  serviceRequests ServiceRequest[]
+  feedbacks     Feedback[]
+
+  @@index([tenantId])
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String?  // Null only for PLATFORM_ADMIN
+  outletId     String?  // Optional for OWNER/PLATFORM_ADMIN
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   // PLATFORM_ADMIN, OWNER, MANAGER, CHEF, WAITER, CASHIER
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet       Outlet?  @relation(fields: [outletId], references: [id], onDelete: SetNull)
+  assignedTables Table[] @relation("WaiterTables")
+
+  @@index([tenantId, outletId])
+}
+
+model Table {
+  id           String   @id @default(uuid())
+  tenantId     String
+  outletId     String
+  code         String   // e.g. T-01, T-02
+  name         String   // e.g. Window Booth 1
+  capacity     Int      @default(4)
+  status       String   @default("AVAILABLE") // AVAILABLE, OCCUPIED, RESERVED, CLEANING
+  waiterId     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  outlet       Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  waiter       User?           @relation("WaiterTables", fields: [waiterId], references: [id], onDelete: SetNull)
+  qrTokens     QRToken[]
+  sessions     DiningSession[]
+
+  @@unique([outletId, code])
+  @@index([tenantId, outletId])
+}
+
+model QRToken {
+  id         String   @id @default(uuid())
+  tenantId   String
+  outletId   String
+  tableId    String
+  token      String   @unique
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  outlet     Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table      Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId])
+}
+
+model DiningSession {
+  id             String   @id @default(uuid())
+  tenantId       String
+  outletId       String
+  tableId        String
+  sessionToken   String   @unique
+  customerName   String?
+  customerPhone  String   // Stored securely, masked in shared responses
+  guestCount     Int      @default(2)
+  status         String   @default("ACTIVE") // ACTIVE, CLOSED
+  openedByStaff  Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  closedAt       DateTime?
+
+  outlet         Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table          Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  orders         Order[]
+  bill           Bill?
+  serviceRequests ServiceRequest[]
+  feedback       Feedback?
+
+  @@index([tenantId, outletId, status])
+  @@index([tableId, status])
+}
+
+model MenuCategory {
+  id          String     @id @default(uuid())
+  tenantId    String
+  outletId    String
+  name        String
+  description String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+
+  outlet      Outlet     @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  items       MenuItem[]
+
+  @@index([tenantId, outletId])
+}
+
+model MenuItem {
+  id          String     @id @default(uuid())
+  tenantId    String
+  outletId    String
+  categoryId  String
+  name        String
+  description String?
+  price       Float
+  imageUrl    String?
+  dietary     String     @default("VEG") // VEG, NON_VEG, VEGAN, GLUTEN_FREE
+  isAvailable Boolean    @default(true)
+  lowStock    Boolean    @default(false)
+  prepTimeMin Int        @default(15)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  outlet      Outlet       @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  category    MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  modifiers   Modifier[]
+  orderItems  OrderItem[]
+
+  @@index([tenantId, outletId])
+  @@index([categoryId])
+}
+
+model Modifier {
+  id         String   @id @default(uuid())
+  tenantId   String
+  menuItemId String
+  name       String   // e.g. "Extra Cheese", "Less Spicy"
+  priceDelta Float    @default(0)
+  isDefault  Boolean  @default(false)
+
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@index([menuItemId])
+}
+
+model Order {
+  id              String   @id @default(uuid())
+  tenantId        String
+  outletId        String
+  sessionId       String
+  orderNumber     String   // Human-friendly e.g. ORD-1042
+  idempotencyKey  String   @unique
+  status          String   @default("SUBMITTED") // SUBMITTED, ACCEPTED, PREPARING, READY, SERVED, REJECTED, CANCELLED
+  notes           String?
+  placedByStaffId String?
+  rejectReason    String?
+  acceptedAt      DateTime?
+  readyAt         DateTime?
+  servedAt        DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  outlet          Outlet      @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  session         DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  items           OrderItem[]
+
+  @@index([tenantId, outletId, status])
+  @@index([sessionId])
+}
+
+model OrderItem {
+  id             String   @id @default(uuid())
+  tenantId       String
+  orderId        String
+  menuItemId     String
+  itemName       String   // Snapshot at order time
+  unitPrice      Float    // Snapshot at order time (price changes affect new orders only)
+  quantity       Int
+  modifiersJson  String   @default("[]") // JSON array of { name, priceDelta }
+  notes          String?
+  status         String   @default("SUBMITTED") // SUBMITTED, ACCEPTED, PREPARING, READY, SERVED, REJECTED, CANCELLED
+  rejectReason   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem       MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@index([orderId])
+  @@index([tenantId])
+}
+
+model ServiceRequest {
+  id          String   @id @default(uuid())
+  tenantId    String
+  outletId    String
+  sessionId   String
+  type        String   // CALL_WAITER, WATER, CUTLERY, REQUEST_BILL, OTHER
+  note        String?
+  status      String   @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+
+  outlet      Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  session     DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId, status])
+}
+
+model Bill {
+  id             String   @id @default(uuid())
+  tenantId       String
+  outletId       String
+  sessionId      String   @unique
+  billNumber     String   @unique
+  subtotal       Float    @default(0)
+  taxAmount      Float    @default(0)
+  serviceCharge  Float    @default(0)
+  discountAmount Float    @default(0)
+  discountReason String?
+  totalAmount    Float    @default(0)
+  status         String   @default("OPEN") // OPEN, FINALISED, PAYMENT_PENDING, PAID, CLOSED
+  lockedAt       DateTime?
+  paidAt         DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  outlet         Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  session        DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  payments       Payment[]
+  receipt        Receipt?
+
+  @@index([tenantId, outletId, status])
+}
+
+model Payment {
+  id              String   @id @default(uuid())
+  tenantId        String
+  outletId        String
+  billId          String
+  amount          Float
+  method          String   // UPI, CARD, CASH
+  provider        String   @default("RAZORPAY_SANDBOX") // RAZORPAY_SANDBOX, COUNTER_CASH
+  providerRef     String?  // Gateway order/payment id
+  idempotencyKey  String   @unique
+  status          String   @default("PENDING") // PENDING, PAID, FAILED, EXPIRED, REFUNDED
+  failureReason   String?
+  verifiedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  bill            Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId])
+  @@index([billId])
+}
+
+model Receipt {
+  id            String   @id @default(uuid())
+  tenantId      String
+  outletId      String
+  billId        String   @unique
+  receiptRef    String   @unique
+  itemsSnapshot String   // JSON snapshot of itemised bill lines
+  totalPaid     Float
+  paymentMethod String
+  issuedAt      DateTime @default(now())
+
+  bill          Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId])
+}
+
+model Feedback {
+  id         String   @id @default(uuid())
+  tenantId   String
+  outletId   String
+  sessionId  String   @unique
+  rating     Int      // 1..5
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  outlet     Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  session    DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId])
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid())
+  tenantId    String?
+  outletId    String?
+  actorUserId String?
+  actorRole   String
+  action      String   // e.g. ORDER_CANCELLED, BILL_DISCOUNT, PAYMENT_CASH_VERIFIED, REFUND_ISSUED, TENANT_CREATED
+  entityType  String
+  entityId    String
+  reason      String?
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}
+
+model Notification {
+  id           String   @id @default(uuid())
+  tenantId     String
+  outletId     String
+  targetRole   String   // CHEF, WAITER, CASHIER, OWNER, MANAGER, CUSTOMER
+  sessionId    String?
+  category     String   // ORDER, KITCHEN, WAITER, BILLING, PAYMENT, ASSISTANCE
+  severity     String   @default("INFO") // INFO, URGENT, SUCCESS, ERROR
+  title        String
+  message      String
+  orderId      String?
+  tableCode    String?
+  actionTab    String?
+  isRead       Boolean  @default(false)
+  dedupeKey    String?  @unique
+  createdAt    DateTime @default(now())
+
+  @@index([outletId, targetRole, isRead, createdAt])
+  @@index([sessionId, createdAt])
+}

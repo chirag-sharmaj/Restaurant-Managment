@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+:root {
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  ::selection {
+    background-color: #2D4230;
+    color: #FAF7F2;
+  }
+}
+
+.font-editorial {
+  font-family: 'Fraunces', Georgia, serif;
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Taste Skill Micro-interaction Layer */
+.df-btn {
+  transition:
+    transform var(--m-out) var(--m-ease),
+    opacity var(--m-out) var(--m-ease),
+    background-color var(--m-out) var(--m-ease),
+    border-color var(--m-out) var(--m-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .df-btn:not(:disabled):hover {
+    transform: translateY(-1px);
+    transition-duration: var(--m-in);
+  }
+}
+
+.df-btn:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--m-press);
+}
+
+.df-photo-frame {
+  overflow: hidden;
+}
+
+.df-photo-frame img {
+  transition: transform 420ms var(--m-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .df-photo-frame:hover img {
+    transform: scale(1.03);
+  }
+}
+
+.df-link {
+  position: relative;
+  text-decoration: none;
+}
+
+.df-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0.35);
+  transform-origin: left;
+  opacity: 0.45;
+  transition: transform var(--m-in) var(--m-ease), opacity var(--m-in) var(--m-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .df-link:hover::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Orchestrated Hero Entrance */
+@keyframes df-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.df-enter {
+  animation: df-enter-up 580ms var(--m-ease-enter) both;
+}
+
+.df-enter-delay-1 {
+  animation: df-enter-up 580ms var(--m-ease-enter) 90ms both;
+}
+
+.df-enter-delay-2 {
+  animation: df-enter-up 620ms var(--m-ease-enter) 160ms both;
+}
+
+@keyframes df-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.df-sheet-enter {
+  animation: df-sheet-in 200ms var(--m-ease-enter) both;
+}
+
+@keyframes df-cell-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.df-cell-pop {
+  animation: df-cell-pop 160ms var(--m-ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
